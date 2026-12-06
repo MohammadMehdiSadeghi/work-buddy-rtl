@@ -21,15 +21,43 @@ function versionOf(asar) {
 
 const filterText = /app\.asar\/renderer\/index\.html/i
 
+function compareVersionNames(a, b) {
+  const pa = a.split('.').map((n) => Number.parseInt(n, 10))
+  const pb = b.split('.').map((n) => Number.parseInt(n, 10))
+  const len = Math.max(pa.length, pb.length)
+  for (let i = 0; i < len; i++) {
+    const va = Number.isNaN(pa[i]) ? 0 : pa[i]
+    const vb = Number.isNaN(pb[i]) ? 0 : pb[i]
+    if (va !== vb) return vb - va
+  }
+  return b.localeCompare(a)
+}
+
 export function findInstalls() {
   const found = []
-  const add = (dir) => {
-    if (!dir) return
+  const addDirect = (dir) => {
+    if (!dir) return false
     const candidates = [path.join(dir, 'resources', 'app.asar'), path.join(dir, 'app.asar')]
     const asar = candidates.find((p) => fs.existsSync(p))
-    if (!asar) return
-    if (found.some((f) => f.asar === asar)) return
+    if (!asar) return false
+    if (found.some((f) => f.asar === asar)) return true
     found.push({ dir, asar, version: versionOf(asar), targetSelector: filterText })
+    return true
+  }
+  const add = (dir) => {
+    if (!dir) return
+    if (addDirect(dir)) return
+    const versionsDir = path.join(dir, 'versions')
+    try {
+      const subdirs = fs
+        .readdirSync(versionsDir, { withFileTypes: true })
+        .filter((e) => e.isDirectory())
+        .map((e) => e.name)
+        .sort(compareVersionNames)
+      for (const name of subdirs) {
+        if (addDirect(path.join(versionsDir, name))) break
+      }
+    } catch {}
   }
 
   const readDirs = (base, depth = 2) => {

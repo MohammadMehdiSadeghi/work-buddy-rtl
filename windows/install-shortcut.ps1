@@ -32,9 +32,25 @@ if (Test-Path $programs) {
     $_.Name -match 'workbuddy|work-buddy'
   } | ForEach-Object { $candidates.Add($_.FullName) | Out-Null }
 }
+function Resolve-WorkBuddyRoot([string]$dir) {
+  if (-not $dir) { return $null }
+  if (Test-Path (Join-Path $dir 'resources\app.asar')) { return $dir }
+  $versionsDir = Join-Path $dir 'versions'
+  if (Test-Path $versionsDir) {
+    $subs = Get-ChildItem $versionsDir -Directory -ErrorAction SilentlyContinue | Sort-Object {
+      try { [version]$_.Name } catch { [version]'0.0.0.0' }
+    } -Descending
+    foreach ($sub in $subs) {
+      if (Test-Path (Join-Path $sub.FullName 'resources\app.asar')) { return $sub.FullName }
+    }
+  }
+  return $null
+}
+
 $install = $null
 foreach ($candidate in $candidates) {
-  if ($candidate -and (Test-Path (Join-Path $candidate 'resources\app.asar'))) { $install = $candidate; break }
+  $resolved = Resolve-WorkBuddyRoot $candidate
+  if ($resolved) { $install = $resolved; break }
 }
 if ($install) {
   $exe = Get-ChildItem $install -Filter '*.exe' -File -ErrorAction SilentlyContinue |
