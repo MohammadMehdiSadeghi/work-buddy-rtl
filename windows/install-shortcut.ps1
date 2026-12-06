@@ -20,13 +20,20 @@ if ($Remove) {
 }
 
 $icon = "$env:SystemRoot\System32\shell32.dll,0"
+$candidates = New-Object System.Collections.Generic.List[string]
+foreach ($name in @('WorkBuddyAI', 'WorkBuddy', 'workbuddy', '@genieworkbuddy-desktop')) {
+  $candidates.Add((Join-Path $env:LOCALAPPDATA "Programs\$name")) | Out-Null
+  $candidates.Add((Join-Path $env:ProgramFiles $name)) | Out-Null
+  $candidates.Add((Join-Path ${env:ProgramFiles(x86)} $name)) | Out-Null
+}
+$programs = Join-Path $env:LOCALAPPDATA 'Programs'
+if (Test-Path $programs) {
+  Get-ChildItem $programs -Directory -ErrorAction SilentlyContinue | Where-Object {
+    $_.Name -match 'workbuddy|work-buddy'
+  } | ForEach-Object { $candidates.Add($_.FullName) | Out-Null }
+}
 $install = $null
-foreach ($candidate in @(
-    (Join-Path $env:LOCALAPPDATA 'Programs\WorkBuddyAI'),
-    (Join-Path $env:LOCALAPPDATA 'Programs\WorkBuddy'),
-    (Join-Path $env:LOCALAPPDATA 'Programs\@genieworkbuddy-desktop'),
-    (Join-Path $env:ProgramFiles 'WorkBuddyAI')
-  )) {
+foreach ($candidate in $candidates) {
   if ($candidate -and (Test-Path (Join-Path $candidate 'resources\app.asar'))) { $install = $candidate; break }
 }
 if ($install) {

@@ -393,11 +393,17 @@ async function main() {
   log(`window ready (${Date.now() - t0} ms after spawn)`)
 
   const sockets = new Map()
+  const trackSocket = (id, socket) => {
+    sockets.set(id, socket)
+    socket.addEventListener('close', () => {
+      if (sockets.get(id) === socket) sockets.delete(id)
+    })
+  }
   let fontOk = false
   for (const target of targets) {
     try {
       const socket = await inject(target, sources)
-      sockets.set(target.id, socket)
+      trackSocket(target.id, socket)
       log(`injected: ${target.title || target.url}`)
       // The first probe can land while the document is still painting; a font
       // that is merely not ready yet must not be reported as broken.
@@ -435,14 +441,20 @@ async function main() {
   )
 
   // Settings, conversations and every new window get their own renderer.
+  let scanningTargets = false
   const timer = setInterval(async () => {
-    if (exited) return
-    for (const target of (await listTargets(port)).filter(isTarget)) {
-      if (sockets.has(target.id)) continue
-      try {
-        sockets.set(target.id, await inject(target, sources))
-        log(`injected: ${target.title || target.url}`)
-      } catch {}
+    if (exited || scanningTargets) return
+    scanningTargets = true
+    try {
+      for (const target of (await listTargets(port)).filter(isTarget)) {
+        if (sockets.has(target.id)) continue
+        try {
+          trackSocket(target.id, await inject(target, sources))
+          log(`injected: ${target.title || target.url}`)
+        } catch {}
+      }
+    } finally {
+      scanningTargets = false
     }
   }, 1500)
 

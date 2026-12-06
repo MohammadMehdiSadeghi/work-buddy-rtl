@@ -1,4 +1,4 @@
-param(
+﻿param(
   [switch]$Status,
   [switch]$Check,
   [switch]$Restart,
@@ -19,8 +19,19 @@ function Fail([string]$message) {
   exit 1
 }
 
+function Test-Node22([string]$exe) {
+  if (-not $exe -or -not (Test-Path $exe)) { return $false }
+  try {
+    $ver = (& $exe -p "process.versions.node.split('.')[0]" 2>$null) | Select-Object -First 1
+    return ([int]$ver -ge 22)
+  } catch {
+    return $false
+  }
+}
+
 $node = (Get-Command node -ErrorAction SilentlyContinue | Select-Object -First 1).Source
-if (-not $node) {
+if (-not (Test-Node22 $node)) {
+  $node = $null
   $known = @(
     "$env:ProgramFiles\nodejs\node.exe",
     "${env:ProgramFiles(x86)}\nodejs\node.exe",
@@ -36,7 +47,7 @@ if (-not $node) {
       Sort-Object Name -Descending |
       ForEach-Object { Join-Path $_.FullName 'node.exe' }
   }
-  $node = $known | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+  $node = $known | Where-Object { Test-Node22 $_ } | Select-Object -First 1
 }
 if (-not $node) {
   Fail 'Node.js 22+ is required: "node" was not found in PATH, and WorkBuddy ships no bundled runtime.'

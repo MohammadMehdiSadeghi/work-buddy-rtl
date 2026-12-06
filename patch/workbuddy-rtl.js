@@ -131,6 +131,25 @@
       }
     }
 
+    function hasRtlText(el) {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT
+          const parent = node.parentElement
+          if (!parent) return NodeFilter.FILTER_REJECT
+          if (parent.closest(SKIP)) return NodeFilter.FILTER_REJECT
+          if (parent.closest(SCOPE)) return NodeFilter.FILTER_REJECT
+          return NodeFilter.FILTER_ACCEPT
+        },
+      })
+      let node = walker.nextNode()
+      while (node) {
+        if (dirOf(node.nodeValue) === 'rtl') return true
+        node = walker.nextNode()
+      }
+      return false
+    }
+
     // Clearing is a separate, rare pass: an element that was Persian can turn
     // English after a re-render, but a mixed element must not lose its rtl.
     function clearStale() {
@@ -140,7 +159,7 @@
           applyDir(el, null)
           continue
         }
-        const wanted = el.matches(SCOPE) ? blockDir(el) : dirOf(textOf(el)) === 'rtl' ? 'rtl' : null
+        const wanted = el.matches(SCOPE) ? blockDir(el) : hasRtlText(el) ? 'rtl' : null
         if (wanted !== 'rtl') applyDir(el, null)
       }
     }

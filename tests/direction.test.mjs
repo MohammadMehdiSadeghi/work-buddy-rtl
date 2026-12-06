@@ -100,6 +100,16 @@ window.document.querySelector('main').appendChild(fresh)
 await wait()
 expect('message rendered later', attr('fresh-block', 'dir'), 'rtl')
 
+// A non-markdown element with a leading English text node followed by Persian
+// must keep dir="rtl" across refreshes instead of oscillating.
+const mixedUi = window.document.createElement('div')
+mixedUi.id = 'mixed-ui'
+mixedUi.innerHTML = 'Hello<br>سلام'
+window.document.querySelector('main').appendChild(mixedUi)
+await wait()
+window.__workbuddyRtlRefresh()
+expect('mixed non-markdown keeps rtl after refresh', attr('mixed-ui', 'dir'), 'rtl')
+
 window.eval(source)
 expect('second injection is a no-op', window.__workbuddyRtl, true)
 

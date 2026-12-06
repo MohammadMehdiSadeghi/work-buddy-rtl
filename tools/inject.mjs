@@ -123,7 +123,12 @@ export async function listTargets(port) {
 export async function connectTarget(target) {
   const socket = new WebSocket(target.webSocketDebuggerUrl)
   await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('CDP socket timeout')), 5000)
+    const timer = setTimeout(() => {
+      try {
+        socket.close()
+      } catch {}
+      reject(new Error('CDP socket timeout'))
+    }, 5000)
     socket.addEventListener(
       'open',
       () => {
@@ -144,6 +149,13 @@ export async function connectTarget(target) {
 
   let seq = 0
   const pending = new Map()
+  socket.addEventListener('close', () => {
+    for (const [id, entry] of pending) {
+      clearTimeout(entry.timer)
+      entry.reject(new Error('CDP socket closed'))
+      pending.delete(id)
+    }
+  })
   socket.addEventListener('message', (event) => {
     let message
     try {
@@ -151,24 +163,32 @@ export async function connectTarget(target) {
     } catch {
       return
     }
-    const resolve = message.id && pending.get(message.id)
-    if (resolve) {
+    const entry = message.id && pending.get(message.id)
+    if (entry) {
       pending.delete(message.id)
-      resolve(message)
+      clearTimeout(entry.timer)
+      entry.resolve(message)
     }
   })
 
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
+      if (socket.readyState !== WebSocket.OPEN) {
+        reject(new Error(`CDP ${method}: socket not open`))
+        return
+      }
       const id = ++seq
       const timer = setTimeout(() => {
         pending.delete(id)
         reject(new Error(`CDP ${method} timed out`))
       }, 10000)
-      pending.set(id, (message) => {
-        clearTimeout(timer)
-        if (message.error) reject(new Error(`CDP ${method}: ${message.error.message}`))
-        else resolve(message)
+      pending.set(id, {
+        timer,
+        reject,
+        resolve: (message) => {
+          if (message.error) reject(new Error(`CDP ${method}: ${message.error.message}`))
+          else resolve(message)
+        },
       })
       socket.send(JSON.stringify({ id, method, params }))
     })
