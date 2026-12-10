@@ -15,6 +15,8 @@
   try {
     if (window.__workbuddyRtl) return
 
+    // Script ranges also contain digits, punctuation and combining marks.
+    const LETTER = /\p{L}/u
     const RTL_CHAR =
       /[\u0590-\u05FF\u0600-\u06FF\u0700-\u07BF\u08A0-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/
     const LTR_CHAR =
@@ -35,6 +37,7 @@
     function dirOf(text) {
       const sample = text.length > 300 ? text.slice(0, 300) : text
       for (const ch of sample) {
+        if (!LETTER.test(ch)) continue
         if (RTL_CHAR.test(ch)) return 'rtl'
         if (LTR_CHAR.test(ch)) return 'ltr'
       }
@@ -49,6 +52,7 @@
       let ltr = 0
       const sample = text.length > 4000 ? text.slice(0, 4000) : text
       for (const ch of sample) {
+        if (!LETTER.test(ch)) continue
         if (RTL_CHAR.test(ch)) rtl++
         else if (LTR_CHAR.test(ch)) ltr++
       }

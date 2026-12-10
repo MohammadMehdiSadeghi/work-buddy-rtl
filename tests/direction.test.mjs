@@ -30,6 +30,9 @@ const html = `<!doctype html><html><body>
       <div class="cb-chat-message-bubble cb-markdown" id="en-block">
         <p id="en">This is an English message.</p>
       </div>
+      <div class="cb-chat-message-bubble cb-markdown" id="numbered-en-block">
+        <p>۱۲۳۴۵۶، Hello</p>
+      </div>
       <div class="cb-chat-message-bubble cb-markdown" id="mixed-block">
         <p id="mixed">ممنون، الگو ساده است:<br>line-height 1.35 و (text-editor، 16px) ادامه دارد<br>خط سوم هم فارسی است.</p>
       </div>
@@ -53,6 +56,7 @@ const attr = (id, name) => window.document.getElementById(id).getAttribute(name)
 expect('persian block direction', attr('fa-block', 'dir'), 'rtl')
 expect('persian paragraph inherits, no own dir', attr('fa', 'dir'), null)
 expect('english block stays untouched', attr('en-block', 'dir'), null)
+expect('Persian digits do not outweigh English prose', attr('numbered-en-block', 'dir'), null)
 expect('mixed block is still persian', attr('mixed-block', 'dir'), 'rtl')
 expect('app-owned dir is kept', attr('appdir', 'dir'), 'ltr')
 expect('code block untouched', attr('code', 'dir'), null)
@@ -63,6 +67,17 @@ composer.value = 'سلام دنیا'
 composer.dispatchEvent(new window.Event('input', { bubbles: true }))
 await wait()
 expect('composer: persian', composer.getAttribute('dir'), 'rtl')
+
+for (const [value, direction] of [
+  ['۱۲۳، hello', 'ltr'],
+  ['١٢٣؛ سلام', 'rtl'],
+  ['۴۲، ١٢٣', null],
+]) {
+  composer.value = value
+  composer.dispatchEvent(new window.Event('input', { bubbles: true }))
+  await wait()
+  expect(`composer ignores neutral prefix: ${value}`, composer.getAttribute('dir'), direction)
+}
 
 composer.value = 'hello world'
 composer.dispatchEvent(new window.Event('input', { bubbles: true }))
